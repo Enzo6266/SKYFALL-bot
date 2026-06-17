@@ -1,10 +1,26 @@
+import os
+import threading
+import sqlite3
 import telebot
 from telebot import types
-import sqlite3
-import os
+from flask import Flask
 
-# --- SECURE TOKEN LOADING ---
-# The API_TOKEN will be pulled from your Render Environment Variables
+# --- 1. DUMMY WEB SERVER (Keep Render alive) ---
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return "Bot is running!"
+
+def run_web_server():
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=port)
+
+# Start web server in background
+threading.Thread(target=run_web_server, daemon=True).start()
+
+# --- 2. BOT INITIALIZATION ---
+# Pulling from Render Environment Variables
 API_TOKEN = os.environ.get('API_TOKEN')
 OWNER_ID = 8820081965
 
@@ -12,8 +28,9 @@ if not API_TOKEN:
     raise ValueError("❌ No API_TOKEN found in Environment Variables!")
 
 bot = telebot.TeleBot(API_TOKEN)
+USER_DATA = {}
 
-# --- DATABASE SETUP ---
+# --- 3. DATABASE SETUP ---
 def init_db():
     conn = sqlite3.connect('channels.db')
     cursor = conn.cursor()
@@ -32,9 +49,8 @@ def get_user_channels(user_id):
     return {row[0]: row[1] for row in rows}
 
 init_db()
-USER_DATA = {}
 
-# --- BOT COMMANDS ---
+# --- 4. BOT COMMANDS ---
 @bot.message_handler(commands=['start', 'menu'])
 def send_welcome(message):
     markup = types.InlineKeyboardMarkup(row_width=1)
@@ -145,4 +161,5 @@ def process_buttons_step(message):
     bot.send_message(chat_id, "Confirm publish?", reply_markup=cm)
 
 print("🤖 Bot Online...")
-bot.infinity_polling()
+bot.infinity_polling(skip_pending=True)
+    
